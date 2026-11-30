@@ -2,12 +2,14 @@
 
 import useSWR from "swr";
 
-/** What this install is: edition, release, features, sign-in options, and whether it needs setting up. */
-export const EDITION_PATH = "/v1/edition";
+import { EDITION_PATH } from "./editionPath";
 
 /**
+ * What this install is: edition, release, features, sign-in options, and whether it needs setting up.
+ *
  * Reads the edition once per page load and keeps it: it changes only when the install is
- * reconfigured or claimed, and the setup page re-reads it when it claims one.
+ * reconfigured or claimed, and the setup page re-reads it when it claims one. Under an
+ * `EditionProvider` the server has read it already, and the browser does not ask.
  *
  * `accessRequests` is false on an install with no admin (`ORBIK_INSTALL_ADMIN=off`), where nobody
  * can ask for access; an older API leaves it out, so test `=== false`.

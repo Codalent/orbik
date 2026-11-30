@@ -5,6 +5,14 @@ What changed in each release of Orbik. Releases are tagged `vX.Y.Z`; upgrading i
 
 ## Unreleased
 
+- **The sign-in and signup forms show at once.** They were drawn only after the page's JavaScript
+  had loaded and the session had been read, with a placeholder until then. They are now in the
+  page's first HTML, with what depends on the install (Continue with Google, how to get an account),
+  which the web app's server reads from the API at `ORBIK_API_URL` (new; `compose.yaml` sets it,
+  and unset it is `NEXT_PUBLIC_API_BASE_URL`). Someone already signed in is still sent on without
+  seeing the form. An extension's signup page is now rendered on the server as well and gets
+  `query`; a new slot, `authFooter`, fills the foot of both pages. See
+  [docs/architecture/extensions.md](docs/architecture/extensions.md#web-extensions).
 - **Choose the model.** The Ask panel's composer has a model picker: every model the install's AI
   provider offers, most capable first, each with what it costs beside the most capable (with Claude:
   Claude Opus 5.5, Claude Sonnet 5.5 at about half the cost, Claude Haiku 5.5 at a small fraction of

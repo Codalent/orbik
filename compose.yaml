@@ -61,6 +61,9 @@ services:
     image: ${COMPOSE_PROJECT_NAME:-orbik}-web:local
     pull_policy: never
     restart: unless-stopped
+    environment:
+      # Where the web app's server reads the edition, on the compose network. Browsers use the proxy.
+      ORBIK_API_URL: http://api:4100
 
   api:
     build:

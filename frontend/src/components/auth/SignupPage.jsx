@@ -43,9 +43,10 @@ function InviteOnlyNotice() {
  * `/signup`. Orbik has no self-service signup: here a person asks the install's admins for access
  * (the Request access form), or, on an install with no admin, is told to ask for an invite. A
  * deployment whose extension adds a way to make an account puts its own page here instead (the
- * `signupPage` slot), which is handed the app's API client and the sign-in pages' pieces.
+ * `signupPage` slot), which is handed the app's API client, the sign-in pages' pieces and the
+ * address's query. It is rendered on the server too when the server could read the edition.
  */
-export function SignupPage() {
+export function SignupPage({ query }) {
   const { signupPage } = useExtensionSlots();
   const { edition } = useEdition();
   const ui = useAuthKit();
@@ -53,5 +54,5 @@ export function SignupPage() {
   if (status === "loading" || !edition) return <NeutralLoading inline />;
   if (status === "missing") return edition.accessRequests === false ? <InviteOnlyNotice /> : <SignupDisabledForm />;
   const { Component } = page;
-  return <Component api={extensionApi} ui={ui} />;
+  return <Component api={extensionApi} ui={ui} query={query} />;
 }

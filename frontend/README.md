@@ -41,6 +41,11 @@ at build time (default `http://localhost:4100`). Open the app on the host name i
 withheld from requests a page on `127.0.0.1` makes to `localhost`. The API's `FRONTEND_ORIGINS`
 must list the origin you open.
 
+`ORBIK_API_URL` is where the web app's own server reaches the API, read at run time (unset,
+`NEXT_PUBLIC_API_BASE_URL`). `/login` and `/signup` are rendered per request and read
+`GET /v1/edition` from it, so everything that depends on the install is in their first HTML. With
+neither set, or when the API does not answer within a second, the browser reads the edition itself.
+
 ```sh
 pnpm dev     # next dev on 127.0.0.1:3100
 pnpm lint    # eslint src
