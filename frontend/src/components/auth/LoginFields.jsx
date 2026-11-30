@@ -1,0 +1,66 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
+
+import { Input } from "@/components/ui/input";
+import { useAuth } from "@/lib/auth/AuthProvider";
+import { returnPathFromCurrentUrl } from "@/lib/auth/returnPath";
+import { loginSchema } from "@/lib/validation/auth";
+import { workspaceHomePath } from "@/lib/workspaces/home";
+import { AuthError, AuthField } from "./AuthFrame";
+import { AuthSubmit } from "./AuthSubmit";
+
+/** Accessible credential form with exact password handling and one pending submission. */
+export function LoginFields() {
+  const { authenticate } = useAuth();
+  const router = useRouter();
+  // No defaultValues: the form is in the first HTML, so somebody (or a password manager) may have
+  // filled it in before this runs, and a default would overwrite what is there.
+  const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm({
+    resolver: zodResolver(loginSchema),
+    shouldFocusError: true,
+  });
+
+  /**
+   * Authenticates the canonical form values and maps only trusted destination enums to routes.
+   *
+   * A `next` in the URL wins, because somebody who was sent to a page and asked to sign in on the
+   * way meant to be on that page — most of all on the OAuth consent screen, which an AI client
+   * sends them to and which would otherwise be abandoned here. It is read at submit time rather
+   * than during render so that this page needs no Suspense boundary for a value only the successful
+   * path uses, and `returnPathFromCurrentUrl` refuses anything that is not a path inside this app.
+   */
+  async function submit(values) {
+    try {
+      const session = await authenticate(values);
+      const destination =
+        returnPathFromCurrentUrl() ??
+        (session.destination === "workspace-home" ? workspaceHomePath(session.selectedWorkspaceId) : "/workspaces/new");
+      router.replace(destination);
+    } catch {
+      setError("root", { message: "Sign in failed. Check your credentials and try again." });
+    }
+  }
+
+  return (
+    <form method="post" onSubmit={handleSubmit(submit)} noValidate className="space-y-5">
+      {errors.root && <AuthError>{errors.root.message}</AuthError>}
+      <AuthField htmlFor="email" label="Email" error={errors.email?.message} errorId="email-error">
+        <Input id="email" type="email" autoComplete="email" autoFocus aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? "email-error" : undefined} {...register("email")} />
+      </AuthField>
+      <AuthField
+        htmlFor="password"
+        label="Password"
+        error={errors.password?.message}
+        errorId="password-error"
+        aside={<Link href="/forgot-password" className="rounded-sm text-xs text-orb-gray underline-offset-4 transition-colors hover:text-orb-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70">Forgot password?</Link>}
+      >
+        <Input id="password" type="password" autoComplete="current-password" aria-invalid={Boolean(errors.password)} aria-describedby={errors.password ? "password-error" : undefined} {...register("password")} />
+      </AuthField>
+      <AuthSubmit pending={isSubmitting}>{isSubmitting ? "Signing in…" : "Sign in"}</AuthSubmit>
+    </form>
+  );
+}

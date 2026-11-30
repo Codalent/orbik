@@ -139,12 +139,23 @@ export const userMenuItems = [];
  * in, so the app's session follows). `ui` is what the sign-in pages are built from, so the page looks
  * like them: `AuthPanel`, `AuthField`, `AuthError`, `AuthPanelFoot`, `AuthDivider`,
  * `GoogleSignInButton`, `Button`, `Input`, `Link`, the `AUTH_LINK` class, and `googleSignIn`, whether
- * this install offers Continue with Google.
+ * this install offers Continue with Google. `query` is the address's query, as Next's
+ * `searchParams` gives it. The page is rendered on the server too: read the address from `query`,
+ * never `window`; leave the form's fields uncontrolled, so what is typed before the page's
+ * JavaScript runs is kept; and keep the submit button disabled until then.
  *
- * @type {{feature?: string,
- *   Component: import("react").ComponentType<{api: object, ui: object}>}|null}
+ * @type {{feature?: string, Component: import("react").ComponentType<{api: object, ui: object,
+ *   query: Record<string, string|string[]|undefined>}>}|null}
  */
 export const signupPage = null;
+
+/**
+ * The foot of the sign-in and signup pages, at the bottom of the screen in small muted text: links
+ * to a deployment's terms, a copyright line. Rendered on the server too.
+ *
+ * @type {{feature?: string, Component: import("react").ComponentType<{api: object}>}|null}
+ */
+export const authFooter = null;
 
 /**
  * Notices in the create-workspace wizard, above its buttons on both steps — what the new workspace

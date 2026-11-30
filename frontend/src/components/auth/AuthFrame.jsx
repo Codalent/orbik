@@ -27,21 +27,26 @@ export const ORBIK_HOME_URL = process.env.NEXT_PUBLIC_ORBIK_HOME_URL || "https:/
  * @param {object} props
  * @param {import("react").ReactNode} props.children usually one `AuthPanel`
  * @param {import("react").ReactNode} [props.footer] a quiet line under the panel
+ * @param {import("react").ReactNode} [props.pageFooter] the page's own footer (`AuthFooter`), at the
+ *   bottom of the screen and outside `main`
  */
-export function AuthFrame({ children, footer }) {
+export function AuthFrame({ children, footer, pageFooter }) {
   return (
-    <main className="relative isolate flex min-h-screen flex-col items-center justify-center gap-7 overflow-hidden px-4 py-10 sm:p-6">
+    <div className="relative isolate flex min-h-screen flex-col overflow-hidden px-4 sm:px-6">
       <AuthBackdrop />
-      <a
-        href={ORBIK_HOME_URL}
-        aria-label="Orbik home"
-        className="shrink-0 rounded-md transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70"
-      >
-        <OrbikLogo className="h-5 w-auto text-orb-logo" />
-      </a>
-      {children}
-      {footer && <div className="max-w-md text-center text-xs text-orb-muted">{footer}</div>}
-    </main>
+      <main className="flex flex-1 flex-col items-center justify-center gap-7 py-10 sm:py-6">
+        <a
+          href={ORBIK_HOME_URL}
+          aria-label="Orbik home"
+          className="shrink-0 rounded-md transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70"
+        >
+          <OrbikLogo className="h-5 w-auto text-orb-logo" />
+        </a>
+        {children}
+        {footer && <div className="max-w-md text-center text-xs text-orb-muted">{footer}</div>}
+      </main>
+      {pageFooter}
+    </div>
   );
 }
 

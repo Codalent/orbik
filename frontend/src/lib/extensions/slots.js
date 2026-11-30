@@ -36,6 +36,11 @@ const signupPage = (() => {
   const value = exported("signupPage");
   return value && typeof value === "object" && value.Component ? value : null;
 })();
+// What the sign-in and signup pages show at their foot: one entry, with a component.
+const authFooter = (() => {
+  const value = exported("authFooter");
+  return value && typeof value === "object" && value.Component ? value : null;
+})();
 const crawlBudgetLink = (() => {
   const value = exported("crawlBudgetLink");
   return value && typeof value.label === "string" && typeof value.path === "string" ? value : null;
@@ -75,6 +80,8 @@ export function useExtensionSlots() {
     answerNotes: answerNotes.filter(shown),
     userMenuItems: userMenuItems.filter(shown),
     workspaceCreateNotices: workspaceCreateNotices.filter(shown),
+    /** The foot of the sign-in and signup pages, as `{ Component }`, or null when nothing fills it. */
+    authFooter: authFooter && shown(authFooter) ? authFooter : null,
     /** Where more crawl pages are got, as `{ label, path }`, or null when the install offers none. */
     crawlBudgetLink: crawlBudgetLink && shown(crawlBudgetLink) ? crawlBudgetLink : null,
     /** The agents an extension gives a place in the Agents overview, as `[slug, entry]` pairs. */

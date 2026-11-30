@@ -230,7 +230,11 @@ none to change. An install without email cannot send one, so the page says to as
 makes the link under Settings → Admin or with `pnpm --dir backend run reset:password -- --email …`.
 `GET /v1/edition` says which (`passwordReset`: `email` or `admin`), and the session's
 `user.isAdmin` whether to list Settings → Admin. The logo on every signed-out page links to
-`https://orbik.io` (`NEXT_PUBLIC_ORBIK_HOME_URL` overrides it).
+`https://orbik.io` (`NEXT_PUBLIC_ORBIK_HOME_URL` overrides it). The sign-in and signup forms are in
+the server's HTML and do not wait for the session: the web app's server reads the edition
+(`readEdition`, from `ORBIK_API_URL`), and `GuestOnlyRoute` hides the form at first only in a
+browser that was last signed in (`frontend/src/lib/auth/signedInHint.js`). A form shown that early
+submits with `AuthSubmit` and gives its fields no default values.
 
 Everything a member does is **charged to the workspace**: the crawl budget keeps one month per
 workspace (`packages/crawl-budget`), plan limits are asked with the workspace and its owner

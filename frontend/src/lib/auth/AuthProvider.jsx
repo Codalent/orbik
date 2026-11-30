@@ -1,10 +1,11 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from "react";
 
 import { clearSession, subscribeSession } from "@/lib/api/client";
 
 import * as authApi from "@/lib/api/auth";
+import { recordSignedIn } from "./signedInHint";
 
 const AuthContext = createContext(null);
 const anonymousState = { status: "anonymous", user: null, destination: "login", selectedWorkspaceId: null };
@@ -27,6 +28,11 @@ export function AuthProvider({ children }) {
     void refresh();
     return unsubscribe;
   }, [refresh]);
+
+  // A layout effect, so a form the hint had hidden shows in the same paint that says "anonymous".
+  useLayoutEffect(() => {
+    if (state.status !== "loading") recordSignedIn(state.status === "authenticated");
+  }, [state.status]);
 
   const authenticate = useCallback((credentials) => authApi.login(credentials), []);
   const signOut = useCallback(async () => {

@@ -6,11 +6,11 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { MailCheck, MailPlus } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { describeAccessError, requestAccess } from "@/lib/api/access";
 import { emailOnlySchema } from "@/lib/validation/auth";
 import { AUTH_LINK, AuthError, AuthField, AuthPanel, AuthPanelFoot } from "./AuthFrame";
+import { AuthSubmit } from "./AuthSubmit";
 
 /**
  * Signup on an install where it is closed: the person leaves their address and asks for access.
@@ -20,9 +20,9 @@ import { AUTH_LINK, AuthError, AuthField, AuthPanel, AuthPanelFoot } from "./Aut
  */
 export function SignupDisabledForm() {
   const [sentTo, setSentTo] = useState(null);
+  // No defaultValues, as in LoginFields: one would overwrite what was typed before this runs.
   const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm({
     resolver: zodResolver(emailOnlySchema),
-    defaultValues: { email: "" },
     shouldFocusError: true,
   });
 
@@ -51,7 +51,7 @@ export function SignupDisabledForm() {
 
   return (
     <AuthPanel title="Request access" description="Orbik is invite-only for now. Leave your email and we'll let you know when you're in.">
-      <form onSubmit={handleSubmit(submit)} noValidate className="space-y-5">
+      <form method="post" onSubmit={handleSubmit(submit)} noValidate className="space-y-5">
         {errors.root && <AuthError>{errors.root.message}</AuthError>}
         <AuthField
           htmlFor="access-email"
@@ -71,10 +71,10 @@ export function SignupDisabledForm() {
             {...register("email")}
           />
         </AuthField>
-        <Button className="h-10 w-full" type="submit" disabled={isSubmitting}>
+        <AuthSubmit pending={isSubmitting}>
           <MailPlus aria-hidden="true" />
           {isSubmitting ? "Sending…" : "Request access"}
-        </Button>
+        </AuthSubmit>
       </form>
       <AuthPanelFoot>Have an account? <Link href="/login" className={AUTH_LINK}>Sign in</Link></AuthPanelFoot>
     </AuthPanel>
