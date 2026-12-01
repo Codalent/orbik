@@ -110,6 +110,20 @@ extension never fails the action it is told about.
     `409 ACCOUNT_EXISTS`) and tells extensions `account.created` with `via` (lowercase letters,
     digits and dashes); `accounts.signIn(request, user)` signs the browser in to it as login does
     (a new session identifier, a new CSRF token) and answers the session, to send back as JSON.
+  - `workspaces.create({ userId, name, websiteUrl, idempotencyKey })` and
+    `workspaces.startSetup({ userId, workspaceId })`, for a deployment whose staff prepare
+    workspaces for people. Nobody needs to be signed in, and neither asks who is calling: the route
+    calling them decides who may. Both act as the account `userId` and keep every rule the web
+    app's own buttons do. `create` is `POST /v1/workspaces`: it validates the same way, counts
+    against `maxWorkspaces`, selects the workspace for that account, tells extensions
+    `workspace.created`, and answers `{ workspace, created }`; the same key again answers the same
+    workspace with `created: false` (`409 IDEMPOTENCY_CONFLICT` for other details). `startSetup`
+    does Home's first steps with their defaults: it asks for the website's first crawl, chooses the
+    standard Library folders and sets the knowledge agent to work, which writes the Library once
+    the crawl is in. A step already done is left as it is, so calling it again after a failure
+    finishes the rest. It needs the plan to have crawl pages (`403 CRAWL_NOT_INCLUDED`,
+    `409 CRAWL_BUDGET_SPENT`), so set the workspace's plan first, and call `host.forgetLimits` if
+    the process may have asked for its limits before that. It spends crawl pages and AI usage.
   - `workspaces.transferOwnership({ workspaceId, fromUserId, toUserId })`, for a deployment that
     lets a workspace change hands. No route of Orbik's own changes an owner, and this checks
     nobody's permission: the route calling it decides who may. The workspace keeps everything in
