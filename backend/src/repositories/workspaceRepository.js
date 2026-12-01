@@ -71,6 +71,19 @@ export function createWorkspaceRepository(collection, members) {
       );
     },
 
+    /**
+     * Gives a workspace to another account if, and only if, `fromUserId` owns it now; the updated
+     * record, or null when they do not. The creation key stays: a replay of the request that made
+     * the workspace, by the account that no longer owns it, makes a new one.
+     */
+    changeOwner(workspaceId, fromUserId, toUserId) {
+      return collection.findOneAndUpdate(
+        { _id: toObjectId(workspaceId), ownerId: toObjectId(fromUserId) },
+        { $set: { ownerId: toObjectId(toUserId), updatedAt: new Date() } },
+        { returnDocument: "after", projection: ACCESSIBLE_PROJECTION },
+      );
+    },
+
     /** How many workspaces an account owns: what a plan's `maxWorkspaces` counts. */
     countOwned(ownerId) {
       return collection.countDocuments({ ownerId: toObjectId(ownerId) });

@@ -1,6 +1,9 @@
 import { COLLECTIONS, toObjectId } from "@orbik/core";
 
-/** How long a workspace's owner is remembered. Ownership does not change in today's product. */
+/**
+ * How long a workspace's owner is remembered. An owner changes only when an extension transfers the
+ * workspace; until this runs out, a process may still ask for its limits with the previous owner.
+ */
 const OWNER_TTL_MS = 60_000;
 
 /**
