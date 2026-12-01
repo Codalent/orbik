@@ -91,6 +91,7 @@ extension never fails the action it is told about.
 | `access.requested` | API | `{ request: { id, email } }`, the first time an address asks for access on the Request access page |
 | `workspace.created` | API | `{ workspace: { id, name, websiteUrl, ownerId }, userId }` |
 | `workspace.deleted` | API | `{ workspace: { id, name, websiteUrl, ownerId }, userId }`, after every record core keeps of it is gone; remove what the extension stored about it |
+| `workspace.owner.changed` | API | `{ workspace: { id, name, websiteUrl, ownerId }, previousOwnerId }`, after `http.workspaces.transferOwnership` changed its owner; `ownerId` is the new one |
 | `ai.call.finished` | API, worker | `{ call }`: the `ai_calls` row as written — workspace, run, agent, model, usage, `costUsd`, status |
 | `ai.catalog.findings.changed` | scheduler, `check:models` | `{ provider, findings, previous, checkedAt }`, when the day's comparison of the provider's model list with the model catalog finds something other than the last check found (an empty `findings` when the catalog has caught up); the first check that finds nothing tells nobody. Each finding is `{ kind: "not-listed", model, name, tier }`, a tier's model the provider no longer lists, or `{ kind: "newer", model, name, createdAt, family, tier, catalogModel }`, a listed model newer than a tier's in its family. For telling someone once that the catalog needs a model added ([ai-execution.md](ai-execution.md#keeping-the-catalog-current)) |
 
@@ -109,6 +110,18 @@ extension never fails the action it is told about.
     `409 ACCOUNT_EXISTS`) and tells extensions `account.created` with `via` (lowercase letters,
     digits and dashes); `accounts.signIn(request, user)` signs the browser in to it as login does
     (a new session identifier, a new CSRF token) and answers the session, to send back as JSON.
+  - `workspaces.transferOwnership({ workspaceId, fromUserId, toUserId })`, for a deployment that
+    lets a workspace change hands. No route of Orbik's own changes an owner, and this checks
+    nobody's permission: the route calling it decides who may. The workspace keeps everything in
+    it, its other members included; the previous owner keeps no access (no member row, the invites
+    they issued revoked, their MCP tokens and OAuth grants released). It refuses with
+    `409 OWNER_CHANGED` when `fromUserId` does not own the workspace, `404 ACCOUNT_NOT_FOUND` when
+    there is no active account `toUserId`, and `409 OWNER_CHANGE_CONFLICT` when the new owner has a
+    workspace made with the same creation key. It answers `{ workspace, transferred }`; calling it
+    again after a failure finishes what was left, with `transferred: false` and no second event.
+    `maxWorkspaces` is not checked. The process that transfers asks for the workspace's limits
+    again at once; another may use the previous owner's answer for up to 90 seconds. What members
+    can read of the workspace's past (runs, the AI call log) the new owner can read too.
   - `sendEmail({ to, subject, text, html? })`, the install's mail (SMTP, or an extension's
     sender), or null when it has none.
   - `rateLimit({ keyPrefix, points, durationSeconds, keyFromRequest? })`, middleware that allows

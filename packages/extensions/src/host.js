@@ -21,6 +21,9 @@ export const PROCESSES = Object.freeze(["api", "worker", "scheduler", "script"])
  * - `workspace.created` (API): `{ workspace: { id, name, websiteUrl, ownerId }, userId }`
  * - `workspace.deleted` (API): `{ workspace: { id, name, websiteUrl, ownerId }, userId }`, after
  *   every record of it core keeps is gone; an extension removes what it stored about it
+ * - `workspace.owner.changed` (API): `{ workspace: { id, name, websiteUrl, ownerId },
+ *   previousOwnerId }`, after `http.workspaces.transferOwnership` gave it to another account;
+ *   `ownerId` is the new owner
  * - `ai.call.finished` (API and worker): `{ call }`, the `ai_calls` row as it was completed
  * - `ai.catalog.findings.changed` (scheduler, and the `check:models` command): `{ provider,
  *   findings, previous, checkedAt }`, when the daily comparison of the provider's model list with
@@ -30,6 +33,7 @@ export const EVENTS = Object.freeze([
   "account.created",
   "workspace.created",
   "workspace.deleted",
+  "workspace.owner.changed",
   "ai.call.finished",
   "ai.catalog.findings.changed",
 ]);

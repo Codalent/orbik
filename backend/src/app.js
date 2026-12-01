@@ -12,6 +12,7 @@ import { createAuthRouter } from "./routes/authRoutes.js";
 import { createGoogleSignInService } from "./services/googleSignInService.js";
 import { createGoogleSignInRouter } from "./routes/googleSignInRoutes.js";
 import { createWorkspaceService } from "./services/workspaceService.js";
+import { createWorkspaceOwnershipService } from "./services/workspaceOwnershipService.js";
 import { createWorkspaceRouter } from "./routes/workspaceRoutes.js";
 import { createWorkspaceErasureRepository } from "./repositories/workspaceErasureRepository.js";
 import { createCrawlRepository } from "./repositories/crawlRepository.js";
@@ -423,6 +424,7 @@ export function createApp({ config, database, readiness, extensions = createExte
   // (setup, an invite, an approved access request) do: `create` keeps the address canonical and
   // unique (a taken one is `409 ACCOUNT_EXISTS`) and tells extensions `account.created` with the
   // `via` the route names; `signIn` regenerates the session and answers it as login does.
+  // `workspaces.transferOwnership` gives a workspace to another account; no route of core's does.
   // `sendEmail` is the install's mail (SMTP, or an extension's sender), null without any, and
   // `rateLimit` a limiter kept in the database, as core's routes use.
   const accounts = Object.freeze({
@@ -447,6 +449,15 @@ export function createApp({ config, database, readiness, extensions = createExte
       return { ...(await authService.getSession(request)), csrfToken: request.session.csrfToken };
     },
   });
+  const { transferOwnership } = createWorkspaceOwnershipService({
+    workspaceRepository,
+    memberRepository,
+    inviteRepository,
+    userRepository,
+    credentialRelease,
+    extensions,
+    logger: log,
+  });
   const http = Object.freeze({
     database,
     config,
@@ -456,6 +467,7 @@ export function createApp({ config, database, readiness, extensions = createExte
     csrfProtection,
     requireWorkspaceAccess: createWorkspaceAccessCheck(workspaceRepository),
     accounts,
+    workspaces: Object.freeze({ transferOwnership }),
     sendEmail,
     rateLimit: ({ keyPrefix, points, durationSeconds, keyFromRequest }) => createRateLimit({
       collection: collections.rateLimits, keyPrefix: `extension:${keyPrefix}`, points, durationSeconds, keyFromRequest,
