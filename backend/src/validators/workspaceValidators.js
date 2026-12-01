@@ -54,27 +54,36 @@ export function withAssumedScheme(value) {
   return `https://${input.replace(/^\/\//, "")}`;
 }
 
-/** Validates the exact workspace creation body and idempotency header. */
-export function validateWorkspaceCreate(req, _res, next) {
+/**
+ * A new workspace's details, canonical, and what is wrong with each: the rules the route below and
+ * `http.workspaces.create` (services/workspaceProvisioningService.js) both hold them to.
+ */
+export function readNewWorkspace({ name, websiteUrl, idempotencyKey }) {
   const fields = [];
-  const keys = Object.keys(plainObject(req.body));
-  if (keys.length !== 2 || !keys.includes("name") || !keys.includes("websiteUrl")) {
-    fields.push({ field: "request", code: "UNKNOWN_FIELD", message: "Only name and websiteUrl are allowed." });
-  }
-  let name;
-  let websiteUrl;
-  try { name = canonicalizeWorkspaceName(req.body?.name); } catch (error) {
+  const value = { idempotencyKey: typeof idempotencyKey === "string" ? idempotencyKey.trim() : "" };
+  try { value.name = canonicalizeWorkspaceName(name); } catch (error) {
     fields.push({ field: "name", code: "INVALID", message: error.message });
   }
-  try { websiteUrl = canonicalizePublicUrl(withAssumedScheme(req.body?.websiteUrl)); } catch (error) {
+  try { value.websiteUrl = canonicalizePublicUrl(withAssumedScheme(websiteUrl)); } catch (error) {
     fields.push({ field: "websiteUrl", code: "INVALID", message: error.message });
   }
-  const idempotencyKey = req.get("Idempotency-Key")?.trim();
-  if (!idempotencyKey || !/^[A-Za-z0-9._:-]{16,128}$/u.test(idempotencyKey)) {
+  if (!/^[A-Za-z0-9._:-]{16,128}$/u.test(value.idempotencyKey)) {
     fields.push({ field: "idempotencyKey", code: "FORMAT", message: "Idempotency-Key must contain 16 to 128 safe characters." });
   }
+  return { fields, value };
+}
+
+/** Validates the exact workspace creation body and idempotency header. */
+export function validateWorkspaceCreate(req, _res, next) {
+  const keys = Object.keys(plainObject(req.body));
+  const { fields, value } = readNewWorkspace({
+    name: req.body?.name, websiteUrl: req.body?.websiteUrl, idempotencyKey: req.get("Idempotency-Key"),
+  });
+  if (keys.length !== 2 || !keys.includes("name") || !keys.includes("websiteUrl")) {
+    fields.unshift({ field: "request", code: "UNKNOWN_FIELD", message: "Only name and websiteUrl are allowed." });
+  }
   if (fields.length) return next(validationError(fields));
-  req.validated = { name, websiteUrl, idempotencyKey };
+  req.validated = value;
   next();
 }
 
