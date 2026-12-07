@@ -5,6 +5,10 @@ What changed in each release of Orbik. Releases are tagged `vX.Y.Z`; upgrading i
 
 ## Unreleased
 
+- **The app's address shows the sign-in form at once.** `/` waited in the browser for the session
+  before sending a visitor to `/login`, so its first HTML was an empty loading page, which is all a
+  link preview or a site check that runs no JavaScript ever saw. It now redirects to `/login` on
+  the server, which sends someone signed in on to their workspace as before.
 - **The web app and the API at two addresses.** The API lets a web app on another address read
   `Retry-After` (a browser hid it, so the app could not say how long to wait after too many tries),
   and the docs say how to serve the two apart and that the MCP address is then the API's. See

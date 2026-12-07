@@ -7,8 +7,8 @@ Next.js 16 App Router UI in plain JavaScript (React 19, SWR, Tailwind), talking 
 Nothing here is public-facing beyond sign-in, setup and invites, and `robots.txt` asks search
 engines to stay out.
 
-- Public: `/` sends someone signed in to their workspace (or to `/workspaces/new`) and anyone else
-  to `/login`. `/setup` claims a new install with the code the API prints; `/signup` creates an
+- Public: `/` redirects to `/login` on the server, which sends someone signed in on to their
+  workspace (or to `/workspaces/new`) and shows anyone else the form. `/setup` claims a new install with the code the API prints; `/signup` creates an
   account when signup is open and is a **Request access** form when it is closed; `/invite/[token]`
   and `/join/[token]` accept an invite or an approved request; `/forgot-password` and
   `/reset-password/[token]` reset a password.
