@@ -41,6 +41,13 @@ at build time (default `http://localhost:4100`). Open the app on the host name i
 withheld from requests a page on `127.0.0.1` makes to `localhost`. The API's `FRONTEND_ORIGINS`
 must list the origin you open.
 
+A deployment may serve the web app and the API at two addresses, such as `https://orbik.example.com`
+and `https://api.orbik.example.com`: build the web app with `NEXT_PUBLIC_API_BASE_URL` set to the
+API's, make the web app's the first entry of the API's `FRONTEND_ORIGINS`, and set the API's
+`PUBLIC_API_URL` to its own. Both must be on one site (the same registrable domain): the session
+cookie belongs to the API's address and is `SameSite=Lax`, so a page on another site cannot send
+it. The MCP address and Google's redirect URI are then on the API's address.
+
 `ORBIK_API_URL` is where the web app's own server reaches the API, read at run time (unset,
 `NEXT_PUBLIC_API_BASE_URL`). `/login` and `/signup` are rendered per request and read
 `GET /v1/edition` from it, so everything that depends on the install is in their first HTML. With

@@ -11,11 +11,14 @@ search question into an embedding, with the install's OpenAI key.
 
 ## The address
 
-Every client connects to one URL, your Orbik address followed by `/mcp`:
+Every client connects to one URL, the address of Orbik's API followed by `/mcp`. Where one address
+serves both the app and the API, as in the Docker install, that is your Orbik address:
 
 - Docker install: `ORBIK_URL` plus `/mcp`, so `http://localhost:8080/mcp` on your own machine or
   `https://orbik.example.com/mcp` on a server.
-- Without Docker: the API's address plus `/mcp`, such as `http://127.0.0.1:4100/mcp`.
+- Without Docker: the API's address plus `/mcp`, such as `http://127.0.0.1:4100/mcp`. An install
+  whose API has a public address of its own, such as `https://api.orbik.example.com` beside the
+  app's `https://orbik.example.com`, uses the API's: `https://api.orbik.example.com/mcp`.
 
 The workspace's **Settings → Orbik MCP** page shows the exact URL, with the steps for each client and
 a prompt you can paste into your AI to have it connect Orbik for you.
@@ -129,8 +132,8 @@ Signing in only works when Orbik describes itself by the address the app actuall
   it they are told `http://127.0.0.1:4100` and refuse. Both are read when the API starts, so restart
   it after changing them.
 
-To check what apps are told, fetch the two discovery documents; every address in both must start
-with your public address:
+To check what apps are told, fetch the two discovery documents from the API's address; every
+address in both must start with it (`PUBLIC_API_URL`):
 
 ```sh
 curl https://orbik.example.com/.well-known/oauth-authorization-server

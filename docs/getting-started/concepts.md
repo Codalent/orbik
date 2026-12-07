@@ -114,7 +114,8 @@ Every call Orbik makes to a model provider, embeddings included, is in the AI ca
 
 ## Orbik MCP
 
-The endpoint your own AI reads from, at `<your Orbik address>/mcp`. It serves the Library, a
+The endpoint your own AI reads from, at `<your Orbik address>/mcp`, or the API's own address
+followed by `/mcp` where the API has one; **Settings → Orbik MCP** shows it. It serves the Library, a
 search over it, your llms.txt and your brand as tools. No model on Orbik's side reasons about what
 your AI asks: the reasoning is your AI's. There are two kinds of credential:
 
