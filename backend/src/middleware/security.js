@@ -66,6 +66,9 @@ export function applySecurityMiddleware(app, config) {
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "X-CSRF-Token", "Idempotency-Key", "X-Correlation-ID", "X-Devbar-Key"],
+    // The web app reads how long to wait after a 429. On another origin than the API's, a browser
+    // hides every response header but a few unless it is named here.
+    exposedHeaders: ["Retry-After"],
     origin(origin, callback) {
       if (!origin || config.frontendOrigins.includes(origin)) return callback(null, true);
       return callback(

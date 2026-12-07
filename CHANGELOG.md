@@ -5,6 +5,11 @@ What changed in each release of Orbik. Releases are tagged `vX.Y.Z`; upgrading i
 
 ## Unreleased
 
+- **The web app and the API at two addresses.** The API lets a web app on another address read
+  `Retry-After` (a browser hid it, so the app could not say how long to wait after too many tries),
+  and the docs say how to serve the two apart and that the MCP address is then the API's. See
+  [frontend/README.md](frontend/README.md#configuration-and-commands) and
+  [docs/connect-your-ai/README.md](docs/connect-your-ai/README.md#the-address).
 - **The sign-in and signup forms show at once.** They were drawn only after the page's JavaScript
   had loaded and the session had been read, with a placeholder until then. They are now in the
   page's first HTML, with what depends on the install (Continue with Google, how to get an account),
