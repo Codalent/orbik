@@ -5,6 +5,11 @@ What changed in each release of Orbik. Releases are tagged `vX.Y.Z`; upgrading i
 
 ## Unreleased
 
+- **The header and the rail show the workspace whose page is open.** They showed the selected
+  workspace, so a page of another one opened by its address (a link, a bookmark, the browser's
+  history) sat under the other's name and links, and a person could act on one workspace believing
+  it was the other. They now follow the workspace in the address, which also becomes the selected
+  one, as choosing it in the switcher does.
 - **The app's address shows the sign-in form at once.** `/` waited in the browser for the session
   before sending a visitor to `/login`, so its first HTML was an empty loading page, which is all a
   link preview or a site check that runs no JavaScript ever saw. It now redirects to `/login` on

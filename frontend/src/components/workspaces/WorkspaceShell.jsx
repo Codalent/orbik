@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { House, Search, Settings } from "lucide-react";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import useSWR from "swr";
@@ -57,7 +57,29 @@ function WorkspaceChrome({ children }) {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  const selectedWorkspaceId = data?.selectedWorkspaceId ?? null;
+  // The workspace the shell shows: the one in the address when it is one of this account's, which is
+  // the page on screen, else the selected one. A link, a bookmark or the browser's history can open
+  // another workspace than the selected one; the header and the rail used to go on naming the
+  // selected one above its page, so a person could act on one workspace believing it was another.
+  const addressed = typeof params?.workspaceId === "string" && data?.items?.some((workspace) => workspace.id === params.workspaceId)
+    ? params.workspaceId
+    : null;
+  const selectedWorkspaceId = addressed ?? data?.selectedWorkspaceId ?? null;
+  // The workspace opened by its address becomes the selected one, as choosing it in the switcher
+  // does, so that the next visit and the pages outside the shell agree with what is on screen.
+  const selecting = useRef(null);
+  useEffect(() => {
+    if (!addressed || !data || addressed === data.selectedWorkspaceId || selecting.current === addressed) return;
+    selecting.current = addressed;
+    selectWorkspace(addressed)
+      .then((result) => mutateWorkspaces(
+        (current) => (current ? { ...current, selectedWorkspaceId: result.selectedWorkspaceId } : current),
+        { revalidate: false },
+      ))
+      // Refused (the workspace went meanwhile): the gate below says so; the shell still shows it.
+      .catch(() => {})
+      .finally(() => { selecting.current = null; });
+  }, [addressed, data, mutateWorkspaces]);
 
   // The sidebar shows what each agent is doing, so it needs the workspace's crawl status. The
   // crawl page reads the same thing through the same hook, and the cache behind it is what keeps
@@ -177,7 +199,7 @@ function WorkspaceChrome({ children }) {
               <OrbikLogo className="h-[18px] w-auto shrink-0 text-orb-logo" />
               <span aria-hidden="true" className="ml-1 h-4 w-px bg-orb-line" />
               <div className="min-w-0 max-w-64">
-                <WorkspaceSwitcher workspaces={data.items} selectedWorkspaceId={data.selectedWorkspaceId} onSelect={select} disabled={busy} />
+                <WorkspaceSwitcher workspaces={data.items} selectedWorkspaceId={selectedWorkspaceId} onSelect={select} disabled={busy} />
               </div>
               <div className="ml-auto flex items-center gap-2">
                 {onLibrary && (
