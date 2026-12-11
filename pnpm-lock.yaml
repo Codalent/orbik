@@ -96,8 +96,8 @@ importers:
         specifier: ^5.12.0
         version: 5.12.0
       mongodb:
-        specifier: ^7.6.0
-        version: 7.6.0(socks@2.8.9)
+        specifier: ^7.9.0
+        version: 7.9.0(socks@2.8.9)
       puppeteer-core:
         specifier: 25.10.0
         version: 25.10.0(yauzl@3.4.0)
@@ -157,7 +157,7 @@ importers:
         version: 0.45.1
       connect-mongo:
         specifier: ^6.0.0
-        version: 6.0.0(express-session@1.19.0(supports-color@7.2.0))(mongodb@7.6.0(socks@2.8.9))(supports-color@7.2.0)
+        version: 6.0.0(express-session@1.19.0(supports-color@7.2.0))(mongodb@7.9.0(socks@2.8.9))(supports-color@7.2.0)
       cors:
         specifier: ^2.8.6
         version: 2.8.6
@@ -180,8 +180,8 @@ importers:
         specifier: ^8.3.0
         version: 8.3.0
       mongodb:
-        specifier: ^7.6.0
-        version: 7.6.0(socks@2.8.9)
+        specifier: ^7.9.0
+        version: 7.9.0(socks@2.8.9)
       nodemailer:
         specifier: ^10.1.4
         version: 10.4.0
@@ -283,8 +283,8 @@ importers:
         specifier: workspace:*
         version: link:../core
       mongodb:
-        specifier: ^7.6.0
-        version: 7.6.0(socks@2.8.9)
+        specifier: ^7.9.0
+        version: 7.9.0(socks@2.8.9)
 
   packages/core:
     dependencies:
@@ -292,8 +292,8 @@ importers:
         specifier: ^2.5.0
         version: 2.5.0
       mongodb:
-        specifier: ^7.6.0
-        version: 7.6.0(socks@2.8.9)
+        specifier: ^7.9.0
+        version: 7.9.0(socks@2.8.9)
 
   packages/crawl-budget:
     dependencies:
@@ -304,8 +304,8 @@ importers:
         specifier: workspace:*
         version: link:../extensions
       mongodb:
-        specifier: ^7.6.0
-        version: 7.6.0(socks@2.8.9)
+        specifier: ^7.9.0
+        version: 7.9.0(socks@2.8.9)
 
   packages/design-system:
     dependencies:
@@ -319,8 +319,8 @@ importers:
         specifier: workspace:*
         version: link:../protocol
       mongodb:
-        specifier: ^7.6.0
-        version: 7.6.0(socks@2.8.9)
+        specifier: ^7.9.0
+        version: 7.9.0(socks@2.8.9)
 
   packages/extensions:
     dependencies:
@@ -328,8 +328,8 @@ importers:
         specifier: workspace:*
         version: link:../core
       mongodb:
-        specifier: ^7.6.0
-        version: 7.6.0(socks@2.8.9)
+        specifier: ^7.9.0
+        version: 7.9.0(socks@2.8.9)
 
   packages/library:
     dependencies:
@@ -343,8 +343,8 @@ importers:
         specifier: workspace:*
         version: link:../core
       mongodb:
-        specifier: ^7.6.0
-        version: 7.6.0(socks@2.8.9)
+        specifier: ^7.9.0
+        version: 7.9.0(socks@2.8.9)
 
   packages/protocol: {}
 
@@ -360,8 +360,8 @@ importers:
         specifier: ^1.19.0
         version: 1.19.0(typescript@6.0.3)
       mongodb:
-        specifier: ^7.6.0
-        version: 7.6.0(socks@2.8.9)
+        specifier: ^7.9.0
+        version: 7.9.0(socks@2.8.9)
 
   packages/tools:
     dependencies:
@@ -378,8 +378,8 @@ importers:
         specifier: workspace:*
         version: link:../library
       mongodb:
-        specifier: ^7.6.0
-        version: 7.6.0(socks@2.8.9)
+        specifier: ^7.9.0
+        version: 7.9.0(socks@2.8.9)
 
   packages/web-extensions: {}
 
@@ -1537,6 +1537,7 @@ packages:
   argon2@0.45.1:
     resolution: {integrity: sha512-skm+/WCjkGqCQxF7FG1LuZXM5yvbFjgbfiCGsud2oLgaDhh6b6dbH0b1EkghbM+xx4Bj8Ape+KKgixoIlWZicQ==}
     engines: {node: '>=16.17.0'}
+    deprecated: This version has a bug in hash encoding and generates invalid hashes, please update to v0.45.2 or later
 
   argparse@1.0.10:
     resolution: {integrity: sha512-o5Roy6tNG4SL/FOkCAN6RzjiakZS25RLYFrcMttJqbdd8BWrnA+fGz57iN5Pb06pvBGvl5gQ0B48dJlslXvoTg==}
@@ -3369,8 +3370,8 @@ packages:
     resolution: {integrity: sha512-ZoS07RoFqpKYQwAk59qmrx8+jJHNHU30UjlU96QktiGn1ltvDr+vCznLX5DiUBLEpMAHatHNWV1nM/74ul66kA==}
     engines: {node: '>=20.19.0'}
 
-  mongodb@7.6.0:
-    resolution: {integrity: sha512-WbZ6OCjYw2c53LOjfkQa+reXr7kIiOVpXXglnASFuiMtif0BvsMwHe3ClJHLm1/r7wJFwaasfFtD6iYIktB01g==}
+  mongodb@7.9.0:
+    resolution: {integrity: sha512-HfpNb8qmfmNxno+Ml5JgHn/nyshK+8xF4ESLCXedRKuGLGRyAvkjcpjk19T2Q+rqC6/FlnZKll4if21R6xs/Tg==}
     engines: {node: '>=20.19.0'}
     peerDependencies:
       '@aws-sdk/credential-providers': ^3.806.0
@@ -3720,6 +3721,7 @@ packages:
   postcss-selector-parser@7.2.0:
     resolution: {integrity: sha512-Khh/tERVBn0I1499dvBSHY0pWJloMJWUxDsOBM0CCDPAcVZ10Jl2L1qy1f19uEX22spa8Mv7DCdEQJc0cGwBhQ==}
     engines: {node: '>=4'}
+    deprecated: Double-escapes CSS Modules class names (#362). Use 7.2.1.
 
   postcss@8.5.23:
     resolution: {integrity: sha512-g50586zr4bZmwFiTlflMu8E0bDTb5I5gertgwAKmsdUlTQIhZtunzUlD1WSzwcVWPoAVpsrA6vlfCD7oXvRwgg==}
@@ -5937,12 +5939,12 @@ snapshots:
       pkg-up: 3.1.0
       semver: 7.8.5
 
-  connect-mongo@6.0.0(express-session@1.19.0(supports-color@7.2.0))(mongodb@7.6.0(socks@2.8.9))(supports-color@7.2.0):
+  connect-mongo@6.0.0(express-session@1.19.0(supports-color@7.2.0))(mongodb@7.9.0(socks@2.8.9))(supports-color@7.2.0):
     dependencies:
       debug: 4.4.3(supports-color@7.2.0)
       express-session: 1.19.0(supports-color@7.2.0)
       kruptein: 3.0.8
-      mongodb: 7.6.0(socks@2.8.9)
+      mongodb: 7.9.0(socks@2.8.9)
     transitivePeerDependencies:
       - supports-color
 
@@ -7807,7 +7809,7 @@ snapshots:
       '@types/whatwg-url': 13.0.0
       whatwg-url: 14.2.0
 
-  mongodb@7.6.0(socks@2.8.9):
+  mongodb@7.9.0(socks@2.8.9):
     dependencies:
       '@mongodb-js/saslprep': 1.5.0
       bson: 7.3.2
