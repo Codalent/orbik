@@ -40,7 +40,7 @@
     "express-validator": "^7.3.2",
     "fontkit": "^2.0.4",
     "helmet": "^8.3.0",
-    "mongodb": "^7.6.0",
+    "mongodb": "^7.9.0",
     "nodemailer": "^10.1.4",
     "unpdf": "^2.1.0"
   }

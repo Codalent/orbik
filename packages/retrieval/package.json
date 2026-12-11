@@ -19,6 +19,6 @@
     "@orbik/core": "workspace:*",
     "@orbik/library": "workspace:*",
     "@qdrant/js-client-rest": "^1.19.0",
-    "mongodb": "^7.6.0"
+    "mongodb": "^7.9.0"
   }
 }
