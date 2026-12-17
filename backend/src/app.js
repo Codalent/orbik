@@ -12,6 +12,7 @@ import { createAuthRouter } from "./routes/authRoutes.js";
 import { createGoogleSignInService } from "./services/googleSignInService.js";
 import { createGoogleSignInRouter } from "./routes/googleSignInRoutes.js";
 import { createWorkspaceService } from "./services/workspaceService.js";
+import { createWorkspaceMembershipService } from "./services/workspaceMembershipService.js";
 import { createWorkspaceOwnershipService } from "./services/workspaceOwnershipService.js";
 import { createWorkspaceProvisioningService } from "./services/workspaceProvisioningService.js";
 import { createWorkspaceRouter } from "./routes/workspaceRoutes.js";
@@ -425,7 +426,8 @@ export function createApp({ config, database, readiness, extensions = createExte
   // (setup, an invite, an approved access request) do: `create` keeps the address canonical and
   // unique (a taken one is `409 ACCOUNT_EXISTS`) and tells extensions `account.created` with the
   // `via` the route names; `signIn` regenerates the session and answers it as login does.
-  // `workspaces.transferOwnership` gives a workspace to another account; no route of core's does.
+  // `workspaces.transferOwnership` gives a workspace to another account, and `workspaces.addMember`
+  // adds somebody to one without an invite; no route of core's does either.
   // `workspaces.create` and `workspaces.startSetup` make one for an account and set its setup
   // going, as that account would in the web app.
   // `sendEmail` is the install's mail (SMTP, or an extension's sender), null without any, and
@@ -461,6 +463,7 @@ export function createApp({ config, database, readiness, extensions = createExte
     extensions,
     logger: log,
   });
+  const { addMember } = createWorkspaceMembershipService({ workspaceRepository, memberRepository, userRepository, limitsFor, logger: log });
   const { create, startSetup } = createWorkspaceProvisioningService({
     workspaceService, crawlService, libraryService, agentSetupService,
   });
@@ -473,7 +476,7 @@ export function createApp({ config, database, readiness, extensions = createExte
     csrfProtection,
     requireWorkspaceAccess: createWorkspaceAccessCheck(workspaceRepository),
     accounts,
-    workspaces: Object.freeze({ create, startSetup, transferOwnership }),
+    workspaces: Object.freeze({ create, startSetup, transferOwnership, addMember }),
     sendEmail,
     rateLimit: ({ keyPrefix, points, durationSeconds, keyFromRequest }) => createRateLimit({
       collection: collections.rateLimits, keyPrefix: `extension:${keyPrefix}`, points, durationSeconds, keyFromRequest,

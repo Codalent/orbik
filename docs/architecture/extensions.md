@@ -136,6 +136,16 @@ extension never fails the action it is told about.
     `maxWorkspaces` is not checked. The process that transfers asks for the workspace's limits
     again at once; another may use the previous owner's answer for up to 90 seconds. What members
     can read of the workspace's past (runs, the AI call log) the new owner can read too.
+  - `workspaces.addMember({ workspaceId, ownerId, userId, role })`, for a deployment that lets
+    people join a workspace by some proof of its own rather than an invite. No route of Orbik's
+    own adds a member without one, and this checks nobody's permission: the route calling it
+    decides who may. It adds the account as accepting an invite would (`role` is `admin`,
+    `member` or `read-only`; `member` when not given), counts against `maxMembersPerWorkspace`
+    (`409 MEMBER_LIMIT_REACHED`, adding nothing) and selects the workspace for that account.
+    Somebody who belongs already keeps their role, and the owner gets no row; both answer
+    `added: false`. `ownerId` is who the caller believes owns it: `409 OWNER_CHANGED` when
+    somebody else does or it is gone, `404 ACCOUNT_NOT_FOUND` when there is no active account
+    `userId`. It answers `{ workspace: { id }, role, added }`.
   - `sendEmail({ to, subject, text, html? })`, the install's mail (SMTP, or an extension's
     sender), or null when it has none.
   - `rateLimit({ keyPrefix, points, durationSeconds, keyFromRequest? })`, middleware that allows

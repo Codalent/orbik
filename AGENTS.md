@@ -187,7 +187,8 @@ only an extension sets (below); core has no limit.
   deletion completes and records the leftover on its `workspace_deletions` row (remove the points
   by hand with a Qdrant delete filtered on `workspaceId`); extensions are told `workspace.deleted`.
 
-An invite link from the settings page is the way to add a person. The first account of an install
+An invite link from the settings page is the way to add a person; an extension can also add one with
+`http.workspaces.addMember` (docs/architecture/extensions.md), on its own proof of who they are. The first account of an install
 is made on the setup page (`/setup`), with the one-time code the API prints to its log while no
 account exists, or by `seed:user` (`ORBIK_FIRST_RUN_SETUP=off` prints no code and serves no
 `POST /v1/setup`, and `GET /v1/edition` never says `setupRequired`). **Orbik has no self-service
