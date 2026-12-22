@@ -428,8 +428,8 @@ export function createApp({ config, database, readiness, extensions = createExte
   // `via` the route names; `signIn` regenerates the session and answers it as login does.
   // `workspaces.transferOwnership` gives a workspace to another account, and `workspaces.addMember`
   // adds somebody to one without an invite; no route of core's does either.
-  // `workspaces.create` and `workspaces.startSetup` make one for an account and set its setup
-  // going, as that account would in the web app.
+  // `workspaces.create`, `workspaces.startFirstCrawl` and `workspaces.startSetup` make one for an
+  // account, start its website's crawl or its whole setup, as that account would in the web app.
   // `sendEmail` is the install's mail (SMTP, or an extension's sender), null without any, and
   // `rateLimit` a limiter kept in the database, as core's routes use.
   const accounts = Object.freeze({
@@ -464,7 +464,7 @@ export function createApp({ config, database, readiness, extensions = createExte
     logger: log,
   });
   const { addMember } = createWorkspaceMembershipService({ workspaceRepository, memberRepository, userRepository, limitsFor, logger: log });
-  const { create, startSetup } = createWorkspaceProvisioningService({
+  const { create, startFirstCrawl, startSetup } = createWorkspaceProvisioningService({
     workspaceService, crawlService, libraryService, agentSetupService,
   });
   const http = Object.freeze({
@@ -476,7 +476,7 @@ export function createApp({ config, database, readiness, extensions = createExte
     csrfProtection,
     requireWorkspaceAccess: createWorkspaceAccessCheck(workspaceRepository),
     accounts,
-    workspaces: Object.freeze({ create, startSetup, transferOwnership, addMember }),
+    workspaces: Object.freeze({ create, startFirstCrawl, startSetup, transferOwnership, addMember }),
     sendEmail,
     rateLimit: ({ keyPrefix, points, durationSeconds, keyFromRequest }) => createRateLimit({
       collection: collections.rateLimits, keyPrefix: `extension:${keyPrefix}`, points, durationSeconds, keyFromRequest,

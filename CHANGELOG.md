@@ -5,6 +5,10 @@ What changed in each release of Orbik. Releases are tagged `vX.Y.Z`; upgrading i
 
 ## Unreleased
 
+- **Extensions can start a workspace's first crawl.** `http.workspaces.startFirstCrawl({ userId,
+  workspaceId })` does what Home's **Start first crawl** does and nothing more, so a deployment can
+  have the crawl under way by the time somebody first sees their workspace. See
+  [docs/architecture/extensions.md](docs/architecture/extensions.md#api).
 - **A robots.txt can no longer stop the worker.** A rule with many `*` in it (one site has
   `Allow: *******************.js`) took the crawler longer than anybody would wait to compare with
   one address, and since that kept the worker's only thread, every crawl and agent on the install
