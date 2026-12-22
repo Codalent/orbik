@@ -6,8 +6,9 @@ import { validationError } from "../validators/shared.js";
 /**
  * Creates what makes a workspace for an account and sets its setup going without anybody being
  * signed in. No route of core's calls it: it is handed to extensions' routes as
- * `http.workspaces.create` and `http.workspaces.startSetup`, for a deployment whose staff prepare
- * workspaces for people, and that decides who may ask (docs/architecture/extensions.md).
+ * `http.workspaces.create`, `http.workspaces.startFirstCrawl` and `http.workspaces.startSetup`, for
+ * a deployment that prepares workspaces for people, and that decides who may ask
+ * (docs/architecture/extensions.md).
  *
  * Nothing here is another way to do anything: each step is the service behind the web app's own
  * button, called as the account it is done for, so every rule of theirs (the account is active,
@@ -20,6 +21,14 @@ import { validationError } from "../validators/shared.js";
  * @param {object} dependencies.agentSetupService
  */
 export function createWorkspaceProvisioningService({ workspaceService, crawlService, libraryService, agentSetupService }) {
+  /** Asks for the website's first crawl, unless its crawl is set up already. Says whether it did. */
+  async function askForFirstCrawl(caller) {
+    const { site } = await crawlService.getOverview(caller);
+    if (site) return false;
+    await crawlService.saveSite({ ...caller, settings: {} });
+    return true;
+  }
+
   return {
     /**
      * Makes a workspace owned by `userId`, as `POST /v1/workspaces` does: the same rules for the
@@ -37,6 +46,19 @@ export function createWorkspaceProvisioningService({ workspaceService, crawlServ
     },
 
     /**
+     * Asks for the website's first crawl and nothing else, as Home's **Start first crawl** does:
+     * from the workspace's website, with the settings it offers by default. A crawl already set up
+     * is left as it was (`started: false`). Refused (`CRAWL_NOT_INCLUDED`, `CRAWL_BUDGET_SPENT`)
+     * when the plan has no pages for it.
+     *
+     * @param {{userId: unknown, workspaceId: unknown}} options `userId` needs the member role
+     * @returns {Promise<{started: boolean}>}
+     */
+    async startFirstCrawl({ userId, workspaceId }) {
+      return { started: await askForFirstCrawl({ userId: toObjectId(userId), workspaceId: String(workspaceId) }) };
+    },
+
+    /**
      * Does the steps of a workspace's setup that Home asks a person for, with what Home offers by
      * default: the website's first crawl is asked for, the standard Library folders are chosen and
      * the knowledge agent is set to work, so the Library is written once the crawl is in.
@@ -51,8 +73,7 @@ export function createWorkspaceProvisioningService({ workspaceService, crawlServ
     async startSetup({ userId, workspaceId }) {
       // The account as a signed-in request gives it, since it is recorded as who did each step.
       const caller = { userId: toObjectId(userId), workspaceId: String(workspaceId) };
-      const { site } = await crawlService.getOverview(caller);
-      if (!site) await crawlService.saveSite({ ...caller, settings: {} });
+      await askForFirstCrawl(caller);
       const { structure } = await libraryService.getStructure(caller);
       if (structure.reason === "first") await libraryService.chooseStructure({ ...caller, groups: structure.defaults });
       const { setup } = await agentSetupService.getSetup({ ...caller, agentSlug: KNOWLEDGE_AGENT_SLUG });
