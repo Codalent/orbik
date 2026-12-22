@@ -1,4 +1,4 @@
-import { SOURCE_MODE, escapeRegExp, paginationBase, paginationOf, readOntoSiteHost } from "@orbik/core";
+import { SOURCE_MODE, compileWildcard, paginationBase, paginationOf, readOntoSiteHost } from "@orbik/core";
 
 import { AgentError } from "../runtime/errors.js";
 import { hashUrl, normalizeUrl } from "./url.js";
@@ -175,7 +175,7 @@ export function createScope(config) {
         return { allowed: false, reason: SCOPE_REASONS.maxDepth };
       }
       const target = `${url.pathname}${url.search}`;
-      if (excludePatterns.some((pattern) => pattern.test(target))) {
+      if (excludePatterns.some((matches) => matches(target))) {
         return { allowed: false, reason: SCOPE_REASONS.excludedPath };
       }
       if (listOnly) {
@@ -187,7 +187,7 @@ export function createScope(config) {
         if (page && listings.has(page.base)) return { allowed: true };
         return { allowed: false, reason: SCOPE_REASONS.notListed };
       }
-      if (includePatterns.length && !includePatterns.some((pattern) => pattern.test(target))) {
+      if (includePatterns.length && !includePatterns.some((matches) => matches(target))) {
         return { allowed: false, reason: SCOPE_REASONS.notIncluded };
       }
       return { allowed: true };
@@ -205,10 +205,10 @@ function keyOf(href) {
 }
 
 /**
- * Compiles wildcard globs into anchored regular expressions.
+ * Compiles wildcard globs into tests of a whole path.
  *
- * Every character except `*` is escaped, and `*` becomes `[^]*`. The result contains no nested
- * quantifiers, so matching is linear in the input length regardless of what an operator writes.
+ * Never into regular expressions: a few `*` in one pattern are enough to make a regular expression
+ * hang the worker on an ordinary path (`compileWildcard` in `@orbik/core`).
  *
  * @throws nothing — problems are appended to `errors` so the caller reports them together
  */
@@ -229,11 +229,7 @@ function compilePatterns(patterns, field, errors) {
       errors.push(`${field} entries must be non-empty strings of at most ${MAX_PATTERN_LENGTH} characters.`);
       continue;
     }
-    const source = pattern
-      .split("*")
-      .map((literal) => escapeRegExp(literal))
-      .join("[^]*");
-    compiled.push(new RegExp(`^${source}$`));
+    compiled.push(compileWildcard(pattern));
   }
   return compiled;
 }

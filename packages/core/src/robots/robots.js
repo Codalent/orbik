@@ -1,4 +1,4 @@
-import { escapeRegExp } from "../escapeRegExp.js";
+import { compileWildcard } from "../wildcard.js";
 
 /**
  * robots.txt parsing and rule evaluation, following RFC 9309.
@@ -251,26 +251,22 @@ function selectGroupName(groups, token) {
  * Compiles one robots path pattern.
  *
  * robots.txt supports exactly two metacharacters — `*` for any run of characters and a trailing
- * `$` for end-of-path — and matching is prefix-based otherwise. Every other character is escaped,
- * so a path containing regex syntax cannot alter the pattern's meaning.
+ * `$` for end-of-path — and matching is prefix-based otherwise. The file is the site's, so the
+ * time a pattern takes must not be the site's to choose ({@link compileWildcard}).
  *
- * @returns {{regex: RegExp, length: number}} the matcher and its specificity
+ * @returns {{matches: (path: string) => boolean, length: number}} the matcher and its specificity
  */
 function compileRobotsPattern(pattern) {
   const anchored = pattern.endsWith("$");
   const body = anchored ? pattern.slice(0, -1) : pattern;
-  const source = body
-    .split("*")
-    .map((literal) => escapeRegExp(literal))
-    .join("[^]*");
-  return { regex: new RegExp(`^${source}${anchored ? "$" : ""}`), length: pattern.length };
+  return { matches: compileWildcard(body, { prefix: !anchored }), length: pattern.length };
 }
 
 /** Returns the specificity of the longest matching pattern, or null when none match. */
 function longestMatch(patterns, path) {
   let longest = null;
   for (const pattern of patterns) {
-    if (pattern.regex.test(path) && (longest === null || pattern.length > longest)) {
+    if (pattern.matches(path) && (longest === null || pattern.length > longest)) {
       longest = pattern.length;
     }
   }
@@ -281,7 +277,7 @@ function longestMatch(patterns, path) {
 function longestWritten(written, directive, path) {
   let longest = null;
   for (const line of written) {
-    if (line.directive !== directive || !line.compiled || !line.compiled.regex.test(path)) continue;
+    if (line.directive !== directive || !line.compiled || !line.compiled.matches(path)) continue;
     if (longest === null || line.compiled.length > longest.compiled.length) longest = line;
   }
   return longest;

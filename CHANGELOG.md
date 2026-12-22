@@ -5,6 +5,12 @@ What changed in each release of Orbik. Releases are tagged `vX.Y.Z`; upgrading i
 
 ## Unreleased
 
+- **A robots.txt can no longer stop the worker.** A rule with many `*` in it (one site has
+  `Allow: *******************.js`) took the crawler longer than anybody would wait to compare with
+  one address, and since that kept the worker's only thread, every crawl and agent on the install
+  stopped with it while the process still looked alive. Such rules, and a source's own page
+  patterns, which had the same fault, are now matched in one pass, with the same results. A worker
+  already stuck needs a restart after the upgrade.
 - **The header and the rail show the workspace whose page is open.** They showed the selected
   workspace, so a page of another one opened by its address (a link, a bookmark, the browser's
   history) sat under the other's name and links, and a person could act on one workspace believing
