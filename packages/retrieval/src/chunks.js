@@ -17,10 +17,12 @@ import { createHash } from "node:crypto";
  * `["Pricing", "Enterprise"]` — which is what lets a citation point at `#enterprise` rather than at
  * a page, and what lets a model tell two similarly-worded passages apart.
  *
- * **Blocks are never split.** A fenced code block, a table, and a run of list items are held
+ * **Blocks are not split.** A fenced code block, a table, and a run of list items are held
  * together, because half a table is not a fact about anything. Only a section that is too long to
  * embed is divided, and then only at a block boundary, with the previous block repeated at the
  * head of the next part so a sentence that straddles the cut is still findable from both sides.
+ * The one exception is a passage longer than an embedding model reads ({@link MAX_PASSAGE_BYTES}),
+ * which is divided at its lines: refused whole, it would not be findable at all.
  */
 
 /**
@@ -43,6 +45,21 @@ const CHUNK_LIMIT_CHARACTERS = 6_000;
  * request on its own.
  */
 const MAX_BLOCK_CHARACTERS = 12_000;
+
+/**
+ * Bytes of UTF-8 in one passage, at most.
+ *
+ * The embedding models read 8,192 tokens and refuse a longer input, and with it every passage in
+ * the same request. Characters do not bound tokens: prose is about four to one, but a table of
+ * numbers, a run of code or Japanese can be one to one or worse. Bytes do, because a token is never
+ * less than one byte, so a passage inside this is inside the model's limit whatever it says, with
+ * no tokenizer to ship. It is prose of about 8,000 characters, which the limit above already keeps
+ * nearly every passage under.
+ */
+const MAX_PASSAGE_BYTES = 8_000;
+
+/** Characters of a line that may still be a heading; a longer one is a paragraph with a `#`. */
+const MAX_HEADING_CHARACTERS = 500;
 
 /** Heading levels the chunker recognises; deeper ones are treated as text. */
 const MAX_HEADING_DEPTH = 6;
@@ -102,8 +119,10 @@ export function splitFrontMatter(markdown) {
  *   heading: string|null, text: string, hash: string, characters: number}>}}
  */
 export function chunkMarkdown(markdown, { title = null, limit = CHUNK_LIMIT_CHARACTERS } = {}) {
-  const { fields, body } = splitFrontMatter(markdown);
-  const sections = toSections(body, title);
+  // Half of a character, which a page cut to a length can end in, is not text any JSON reader has
+  // to accept: it is replaced here, before anything is cut from it.
+  const { fields, body } = splitFrontMatter(String(markdown ?? "").toWellFormed());
+  const sections = toSections(body, title ? String(title).toWellFormed() : title);
 
   const chunks = [];
   for (const section of sections) {
@@ -162,7 +181,7 @@ function toSections(body, title) {
   const path = [...root];
 
   for (const block of blocks) {
-    const heading = block.kind === "text" ? HEADING.exec(block.text) : null;
+    const heading = block.kind === "text" && block.text.length <= MAX_HEADING_CHARACTERS ? HEADING.exec(block.text) : null;
     if (!heading) {
       current.blocks.push(block);
       continue;
@@ -267,13 +286,73 @@ function divide(section, limit) {
     size += block.length + 2;
   }
   if (current.length) parts.push(head + current.join("\n\n"));
+  return parts.flatMap((part) => (byteLength(part) <= MAX_PASSAGE_BYTES ? [part] : divideLong(part.slice(head.length), head)));
+}
+
+/**
+ * Divides text that is too long to embed at its line ends, and a line that is too long on its own
+ * at a space, or anywhere when it has none. The heading is repeated at the head of every part.
+ */
+function divideLong(body, head) {
+  const room = MAX_PASSAGE_BYTES - byteLength(head);
+  const parts = [];
+  let current = "";
+  let size = 0;
+  const flush = () => {
+    if (current.trim()) parts.push(head + current);
+    current = "";
+    size = 0;
+  };
+  for (const line of body.split("\n")) {
+    for (const piece of cutLine(line, room)) {
+      const bytes = byteLength(piece) + 1;
+      if (size && size + bytes > room) flush();
+      current += size ? `\n${piece}` : piece;
+      size += bytes;
+    }
+  }
+  flush();
   return parts;
+}
+
+/** One line as pieces of fewer than `room` bytes: nearly always the line itself. */
+function cutLine(line, room) {
+  if (byteLength(line) < room) return [line];
+  const pieces = [];
+  // A character is at most three bytes of UTF-8 per unit of a string's length.
+  const step = Math.floor((room - 1) / 3);
+  for (let rest = line; rest;) {
+    let piece = clip(rest, step);
+    if (piece.length < rest.length) {
+      const space = piece.lastIndexOf(" ");
+      if (space > step / 2) piece = piece.slice(0, space + 1);
+    }
+    pieces.push(piece);
+    rest = rest.slice(piece.length);
+  }
+  return pieces;
+}
+
+function byteLength(text) {
+  return Buffer.byteLength(text, "utf8");
+}
+
+/**
+ * The first characters of a text, never ending in half of one.
+ *
+ * JavaScript counts an emoji as two, so a plain `slice` can keep the first half alone. That is not
+ * valid Unicode: a strict JSON reader such as Qdrant's refuses the whole request it is in.
+ */
+export function clip(text, characters) {
+  if (text.length <= characters) return text;
+  const last = text.charCodeAt(characters - 1);
+  return text.slice(0, last >= 0xd800 && last <= 0xdbff ? characters - 1 : characters);
 }
 
 /** Keeps one indivisible block inside a bound, marking the cut so nothing reads as the whole. */
 function cap(text) {
   if (text.length <= MAX_BLOCK_CHARACTERS) return text;
-  return `${text.slice(0, MAX_BLOCK_CHARACTERS)}\n… (cut off)`;
+  return `${clip(text, MAX_BLOCK_CHARACTERS)}\n… (cut off)`;
 }
 
 /** Whether a chunk holds anything besides its own heading. */

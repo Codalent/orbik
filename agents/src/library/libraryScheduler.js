@@ -8,9 +8,6 @@ import { AI_AGENT, CRAWLER_AGENT, LIBRARY_AGENT, LIBRARY_JOBS, libraryJob } from
 import { createLoop } from "../runtime/loop.js";
 import { JOB_STATUS } from "../runtime/queue.js";
 
-/** How many workspaces one pass may consider, so a backlog cannot flood the queue at once. */
-const MAX_WORKSPACES_PER_PASS = 50;
-
 /** Job states in which work is still owed. */
 const IN_FLIGHT = [JOB_STATUS.pending, JOB_STATUS.running];
 
@@ -135,7 +132,12 @@ export function createLibraryScheduler({ database, queue, ledger, config, logger
         "updatedAt",
       ),
       latest(indexState, { workspaceId }, "indexedAt"),
-      indexState.countDocuments({ workspaceId, error: { $exists: true } }, { limit: 1 }),
+      // Not a source that was itself refused, until it is due another try: the pass would leave it
+      // alone. One that has changed since is caught by the question above.
+      indexState.countDocuments(
+        { workspaceId, error: { $exists: true }, $or: [{ "error.retryAt": { $exists: false } }, { "error.retryAt": { $lte: now() } }] },
+        { limit: 1 },
+      ),
     ]);
     const changedAt = newest(page, file);
     return {
@@ -424,9 +426,21 @@ export function createLibraryScheduler({ database, queue, ledger, config, logger
       const considerSources = sources;
       if (!considerEmbed && !considerSources) return { queued, started, skipped };
 
-      const rows = await workspaces.find({}, { projection: { _id: 1 } }).limit(MAX_WORKSPACES_PER_PASS).toArray();
-      for (const workspace of rows) {
-        const workspaceId = workspace._id;
+      // Every workspace, on every pass. It was the first fifty, which on an install with more left
+      // the newest ones never looked at. The queue cannot be flooded by it: a workspace has at most
+      // one pass of each stage queued.
+      const rows = await workspaces.find({}, { projection: { _id: 1 } }).toArray();
+      for (const { _id: workspaceId } of rows) {
+        // One that cannot be considered is left for the next pass, and the ones after it are not.
+        try {
+          await consider(workspaceId);
+        } catch (error) {
+          logger("error", "library_scheduler.workspace_failed", { workspaceId: workspaceId.toHexString(), message: error.message });
+        }
+      }
+      return { queued, started, skipped };
+
+      async function consider(workspaceId) {
         // Every source of the workspace, the website first. The knowledge base's run is about the
         // website; each source is mirrored into its own branch by a pass of its own.
         const siteRows = await sites
@@ -467,10 +481,10 @@ export function createLibraryScheduler({ database, queue, ledger, config, logger
           }
         }
 
-        if (!considerSources) continue;
+        if (!considerSources) return;
         if (!siteId) {
           skipped.push({ workspaceId, stage: LIBRARY_JOBS.mirror, reason: "NEVER_CRAWLED" });
-          continue;
+          return;
         }
         const positions = [];
         for (const sourceId of siteIds) positions.push({ siteId: sourceId, position: await sourcePosition(workspaceId, sourceId) });
@@ -526,7 +540,6 @@ export function createLibraryScheduler({ database, queue, ledger, config, logger
           }
         }
       }
-      return { queued, started, skipped };
     },
 
     /** Starts passes until {@link stop} is called. */

@@ -49,6 +49,12 @@ const BACKOFF_CEILING_MS = 5 * 60 * 1000;
  * run would each allow themselves the full request rate. That is also why a worker's identity
  * must be unique among live processes, which the default (host name and process id) is.
  *
+ * **A crawl leaves room for everything else.** A large site queues tens of thousands of jobs, most
+ * of them ahead of all other work by priority, so by priority alone nothing else would run until
+ * the crawl had finished: no page of any workspace would be indexed for as long as it took. So a
+ * worker that has no other work under way takes a ready job of another agent every second claim,
+ * whatever its priority ({@link claim}).
+ *
  * @param {object} options collaborators
  * @param {import("mongodb").Collection} options.jobs the `agent_jobs` collection
  * @param {import("mongodb").Collection} [options.crawlLocks] global crawl lease, supplied by the production runtime
@@ -64,6 +70,8 @@ export function createJobQueue({ jobs, crawlLocks, now = () => new Date(), rando
   // lease free for another worker to take. Other processes cannot interleave that way — they can
   // only take a lease that is free or lapsed — so ordering this process's own steps is enough.
   let leaseSteps = Promise.resolve();
+  /** Whether this process's last claim was a crawl job, so the next one looks elsewhere first. */
+  let lastClaimWasCrawl = false;
   function exclusive(step) {
     const result = leaseSteps.then(step);
     leaseSteps = result.catch(() => {});
@@ -243,6 +251,10 @@ export function createJobQueue({ jobs, crawlLocks, now = () => new Date(), rando
      * pinned run's jobs beside every other agent's. A worker that cannot have the lease is
      * offered the other agents' jobs only.
      *
+     * After a crawl job, and while none of the worker's jobs is another agent's, those are offered
+     * first and by themselves. A worker with several slots so keeps one of them on other work for
+     * as long as there is any, and one with a single slot alternates.
+     *
      * @param {object} options claim scope
      * @param {string[]} options.agents agent names this worker can execute
      * @param {string} options.workerId identity recorded as the lease owner
@@ -256,7 +268,13 @@ export function createJobQueue({ jobs, crawlLocks, now = () => new Date(), rando
       const otherAgents = agents.filter((agent) => agent !== CRAWLER_AGENT);
       return exclusive(async () => {
         const crawlRun = await pinCrawlRun({ workerId, leaseMs });
-        const claimed = await take({
+        const othersFirst = lastClaimWasCrawl && crawlRun && otherAgents.length > 0
+          && !await jobs.countDocuments(
+            { agent: { $in: otherAgents }, status: JOB_STATUS.running, leaseOwner: workerId },
+            { limit: 1 },
+          );
+        const other = othersFirst ? await take({ scope: { agent: { $in: otherAgents } }, workerId, leaseMs }) : null;
+        const claimed = other ?? await take({
           scope: {
             $or: [
               { agent: { $in: otherAgents } },
@@ -270,6 +288,7 @@ export function createJobQueue({ jobs, crawlLocks, now = () => new Date(), rando
         // else, or nothing, the worker holds on to it only if a crawl job of its own is still
         // running; otherwise another worker, or a borrower, may have it.
         if (crawlRun !== undefined && claimed?.agent !== CRAWLER_AGENT) await settleLease(workerId);
+        lastClaimWasCrawl = claimed?.agent === CRAWLER_AGENT;
         return claimed;
       });
     },

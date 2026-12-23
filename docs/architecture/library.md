@@ -823,9 +823,11 @@ flowchart LR
 and separates a heading from the paragraph that answers it, which is the case retrieval most has
 to get right. So the unit is a heading and everything under it, with the full heading path kept —
 `["Pricing", "Enterprise"]` — which is what lets a citation open `…/pricing#enterprise` rather than
-a four-thousand-word page. Fenced code, tables and tight lists are never split; a section too long
-to embed is divided at a block boundary with one block of overlap. The crawler's front matter is
-dropped from the text and kept as payload. `packages/retrieval/src/chunks.js`.
+a four-thousand-word page. Fenced code, tables and tight lists are kept whole; a section too long
+to embed is divided at a block boundary with one block of overlap. Only a passage of more than 8,000
+bytes is divided inside a block, at its lines: the embedding models refuse an input of more than
+8,192 tokens, and a token is never less than a byte. The crawler's front matter is dropped from the
+text and kept as payload. `packages/retrieval/src/chunks.js`.
 
 **A page is indexed once.** The source layer holds a copy of every page, and the pages are
 indexed in their own right, with the URL and the section anchors a citation needs. Indexing the
@@ -853,6 +855,14 @@ one for a Library file — and a pass embeds exactly the sources whose hash diff
 the site did not move costs two indexed queries and no provider call. A Library file's `revision`
 is the cheap check that gets it looked at; the hash is what decides whether anything is embedded,
 so restoring a file to a version it already held costs nothing.
+
+**A document that is refused is set aside by itself.** A pass covers 200 sources and sends them in
+bundles, and the embedding provider and Qdrant refuse a request whole for one bad text in it. The
+pass then finds the source it was about, records the reason on its `index_state` row (`error`, with
+Qdrant's own explanation) and goes on with the rest. Such a source is tried again when it changes,
+or after a day (`error.retryAt`), rather than every minute. A failure that is not about a document
+(a rate limit, a rejected key, Qdrant being down, or ten sources refused one after another) stops the
+pass, and everything it did not reach is owed on the next.
 
 **The vectors and the text live apart.** Qdrant holds one point per chunk — id derived from
 `(workspaceId, sourceKind, sourceKey, ordinal)` so a re-index overwrites rather than accumulates,
@@ -1536,11 +1546,11 @@ written while the agent was still weekly carries a due time that would otherwise
 API refuses to start them by hand.
 
 `createLibraryScheduler` (`agents/src/library/libraryScheduler.js`) is the fourth periodic pass in
-the scheduler process and the only one that works the Library. Per workspace it asks three cheap questions and queues or starts what each
-answers:
+the scheduler process and the only one that works the Library. Of every workspace, on every pass, it
+asks three cheap questions and queues or starts what each answers:
 
 - **Embed**, every minute (`AGENT_INDEX_INTERVAL_MS`): has a page or a Library file been written
-  since anything was last indexed, or is any source recorded as failed.
+  since anything was last indexed, or is any source recorded as failed and due another try.
 - **Mirror**, every minute (`AGENT_SOURCE_INTERVAL_MS`): has any page been rendered since the
   last copy was made *or the last pass looked*, has a file of the knowledge base been written
   since then (which pages it cites is part of the choice), is any copy recorded as failed, has
