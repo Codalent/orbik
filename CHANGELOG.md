@@ -16,8 +16,8 @@ What changed in each release of Orbik. Releases are tagged `vX.Y.Z`; upgrading i
   on a larger install the newest were not indexed again after a failure, nor their Library updated
   between crawls.
 - **A crawl no longer holds up everything else.** While a large site was crawled, no page of any
-  workspace was indexed and no agent ran. A worker now keeps room for other work, and a crawl that is
-  stopped while it is still finding pages ends at once.
+  workspace was indexed and no agent ran. A worker now keeps a place for indexing and one for agent
+  runs, and a crawl that is stopped while it is still finding pages ends at once.
 - **A site's error pages no longer lead the crawler in circles.** Links on a page that answers 400 or
   more are not followed. With a menu of relative links, a "not found" page linked to more pages that do
   not exist, without end. A source that was caught in this keeps those addresses until **Clear crawled

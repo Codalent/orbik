@@ -51,9 +51,11 @@ const BACKOFF_CEILING_MS = 5 * 60 * 1000;
  *
  * **A crawl leaves room for everything else.** A large site queues tens of thousands of jobs, most
  * of them ahead of all other work by priority, so by priority alone nothing else would run until
- * the crawl had finished: no page of any workspace would be indexed for as long as it took. So a
- * worker that has no other work under way takes a ready job of another agent every second claim,
- * whatever its priority ({@link claim}).
+ * the crawl had finished: no page of any workspace would be indexed for as long as it took. So
+ * every second claim goes to a ready job of an agent the worker is running nothing of, whatever its
+ * priority ({@link claim}). Of each agent rather than of all the others together, because agent runs
+ * take minutes and come before indexing, which one turn between them would leave waiting for every
+ * run in the queue.
  *
  * @param {object} options collaborators
  * @param {import("mongodb").Collection} options.jobs the `agent_jobs` collection
@@ -251,9 +253,9 @@ export function createJobQueue({ jobs, crawlLocks, now = () => new Date(), rando
      * pinned run's jobs beside every other agent's. A worker that cannot have the lease is
      * offered the other agents' jobs only.
      *
-     * After a crawl job, and while none of the worker's jobs is another agent's, those are offered
-     * first and by themselves. A worker with several slots so keeps one of them on other work for
-     * as long as there is any, and one with a single slot alternates.
+     * After a crawl job, the jobs of the agents this worker is running nothing of are offered first
+     * and by themselves. A worker with several slots so keeps one on each of them for as long as it
+     * has work, and one with a single slot alternates between the crawl and the rest.
      *
      * @param {object} options claim scope
      * @param {string[]} options.agents agent names this worker can execute
@@ -268,12 +270,12 @@ export function createJobQueue({ jobs, crawlLocks, now = () => new Date(), rando
       const otherAgents = agents.filter((agent) => agent !== CRAWLER_AGENT);
       return exclusive(async () => {
         const crawlRun = await pinCrawlRun({ workerId, leaseMs });
-        const othersFirst = lastClaimWasCrawl && crawlRun && otherAgents.length > 0
-          && !await jobs.countDocuments(
-            { agent: { $in: otherAgents }, status: JOB_STATUS.running, leaseOwner: workerId },
-            { limit: 1 },
-          );
-        const other = othersFirst ? await take({ scope: { agent: { $in: otherAgents } }, workerId, leaseMs }) : null;
+        let other = null;
+        if (lastClaimWasCrawl && crawlRun && otherAgents.length) {
+          const busy = await jobs.distinct("agent", { agent: { $in: otherAgents }, status: JOB_STATUS.running, leaseOwner: workerId });
+          const idle = otherAgents.filter((agent) => !busy.includes(agent));
+          if (idle.length) other = await take({ scope: { agent: { $in: idle } }, workerId, leaseMs });
+        }
         const claimed = other ?? await take({
           scope: {
             $or: [
