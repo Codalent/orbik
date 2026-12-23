@@ -72,7 +72,7 @@ export function createDiscoverPageHandler({ createFetcherFor }) {
     }
     const html = /text\/html|application\/xhtml\+xml/i.test(response.headers?.["content-type"] ?? "");
     const discovered = html ? await recordLinks({ collections, registry, job, siteId, config, scope, rules, record,
-      extracted: extractPage(response.body, { url: response.url }), discovery: true }) : { enqueue: [], newUrls: 0, newEligible: 0 };
+      extracted: extractPage(response.body, { url: response.url }), status: response.status, discovery: true }) : { enqueue: [], newUrls: 0, newEligible: 0 };
     // Mark only after links are durable. Queue keys cover a retry between these writes.
     await collections.urls.updateOne({ siteId, urlHash: record.urlHash }, { $set: { lastExploredRunId: job.runId, lastExploredAt: new Date() } });
     return { counters: { discoveryPages: 1, urlsNew: discovered.newUrls, urlsDiscovered: discovered.newEligible }, enqueue: discovered.enqueue.map((entry) =>
@@ -104,10 +104,14 @@ export function createStartFetchHandler() {
     const registry = createUrlRegistry({ urls: collections.urls });
     const rows = await collections.urls.find({ siteId, eligible: true }).project({ urlHash: 1 }).toArray();
     const pending = await registry.pendingForRun({ siteId, runId: job.runId, hashes: rows.map((row) => row.urlHash) });
+    // A crawl stopped while it was exploring fetches nothing, so nothing is planned: a job for each
+    // page only to skip it would hold up the next crawl for as long as they took to drain.
+    const stopped = await isRunStopped(collections.runs, job.runId);
+    const planned = stopped ? [] : pending;
     await collections.runs.updateOne({ _id: job.runId }, { $set: { phase: "fetching", "counters.urlsDiscovered": rows.length } });
-    return { enqueue: [...pending.map((row) => fetchJob({ siteId, runId: job.runId, urlHash: row.urlHash, priority: recrawlPriority(row) })), {
+    return { enqueue: [...planned.map((row) => fetchJob({ siteId, runId: job.runId, urlHash: row.urlHash, priority: recrawlPriority(row) })), {
       agent: CRAWLER_AGENT, type: CRAWLER_JOBS.finalize, payload: { siteId: String(siteId), recheck: 0 }, priority: 9,
       idempotencyKey: `finalize:${job.runId}:0`,
-    }], counters: { pagesPlanned: pending.length } };
+    }], counters: { pagesPlanned: planned.length, ...(stopped && pending.length ? { pagesSkippedStopped: pending.length } : {}) } };
   };
 }

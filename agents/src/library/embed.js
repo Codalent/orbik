@@ -63,7 +63,7 @@ export function createEmbedHandler({ retrieval, reason = null, logger = log }) {
       signal,
     });
 
-    logger(counters.error ? "warn" : "info", "index.pass_finished", {
+    logger(counters.error || counters.failed ? "warn" : "info", "index.pass_finished", {
       workspaceId: workspaceId.toHexString(),
       ...counters,
     });

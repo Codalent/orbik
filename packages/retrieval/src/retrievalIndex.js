@@ -11,7 +11,7 @@ import {
   markUserBlocks,
 } from "@orbik/library";
 
-import { chunkMarkdown, hashDocument } from "./chunks.js";
+import { chunkMarkdown, clip, hashDocument } from "./chunks.js";
 import { EMBEDDING_BATCH } from "./embeddings.js";
 import { pointIdOf } from "./vectorStore.js";
 
@@ -223,13 +223,13 @@ export function createRetrievalIndex({ database, store, embedder, logger = log }
         siteId: source.siteId ? source.siteId.toHexString() : null,
         url: source.url,
         path: source.path,
-        title: source.title,
+        title: source.title?.toWellFormed() ?? null,
         headingPath: chunk.headingPath,
         ordinal: chunk.ordinal,
         // A bounded snippet rather than the passage: the full text lives in MongoDB, and a
         // payload carrying every word would make the vector database a second copy of the corpus
         // with none of the reasons to be one.
-        snippet: chunk.text.slice(0, SNIPPET_CHARACTERS),
+        snippet: clip(chunk.text, SNIPPET_CHARACTERS),
         model: embedder.model,
         updatedAt: source.updatedAt ? new Date(source.updatedAt).toISOString() : null,
       },
@@ -320,13 +320,22 @@ export function createRetrievalIndex({ database, store, embedder, logger = log }
    * same work outstanding and does it; and the reason is on the row, so the status line can say
    * "the index is offline" rather than "nothing has been indexed" — two very different sentences
    * to read when a question comes back empty.
+   *
+   * A source that was itself refused (`refused`) is a different matter: the same words would be
+   * refused again a minute later, and paid for again. It carries what it was refused at and when
+   * it is worth another try, and until then only a change to it brings it back ({@link isOwed}).
    */
-  function recordFailure(workspaceId, source, failure) {
+  function recordFailure(workspaceId, source, failure, { refused = false } = {}) {
     return state.updateOne(
       { workspaceId, sourceKind: source.sourceKind, sourceKey: source.sourceKey },
       {
         $set: {
-          error: { code: failure.code ?? "INDEX_FAILED", message: String(failure.message ?? "").slice(0, 400), at: new Date() },
+          error: {
+            code: failure.code ?? "INDEX_FAILED",
+            message: String(failure.message ?? "").slice(0, 400),
+            at: new Date(),
+            ...(refused ? { hash: source.hash ?? null, revision: source.revision ?? null, retryAt: new Date(Date.now() + REFUSED_RETRY_MS) } : {}),
+          },
           attemptedAt: new Date(),
           url: source.url,
           path: source.path,
@@ -411,7 +420,7 @@ export function createRetrievalIndex({ database, store, embedder, logger = log }
       const pending = sources.filter((source) => {
         const row = byKey.get(keyOf(source));
         if (!row) return true;
-        if (row.error) return true;
+        if (row.error) return isOwed(row.error, source);
         if (source.sourceKind === LIBRARY_SOURCE_KINDS.page) return row.hash !== source.hash;
         // A Library file's revision is the cheap check; an equal revision cannot hide a changed
         // body, because every write bumps it.
@@ -434,26 +443,83 @@ export function createRetrievalIndex({ database, store, embedder, logger = log }
       // Bundled so one embedding request carries as many passages as it is allowed to, rather than
       // one request per page. Ten pages of five sections each is one call, not ten.
       const handled = new Set();
+      const refused = new Set();
+      let refusedInARow = [];
       let bundle = [];
       let bundled = 0;
 
-      const flush = async () => {
-        if (!bundle.length) return;
-        const texts = bundle.flatMap((entry) => entry.part.map((chunk) => chunk.text));
-        const vectors = await embedder.embed(texts, { trace: { workspaceId: owner, siteId: sites[0] ?? null } });
+      /**
+       * Sets one source aside with the reason it was refused, so the rest of the pass goes on: a
+       * page nobody can index must not keep every page behind it out of the index as well. When
+       * source after source is refused, it is not the sources: the pass stops as it would for a
+       * provider that is down, and those are owed again with the rest.
+       */
+      const refuse = async (source, error) => {
+        refusedInARow.push(source);
+        if (refusedInARow.length >= MAX_REFUSED_IN_A_ROW) {
+          for (const earlier of refusedInARow) if (handled.delete(keyOf(earlier))) counters.failed -= 1;
+          throw error;
+        }
+        refused.add(keyOf(source));
+        handled.add(keyOf(source));
+        await recordFailure(owner, source, error, { refused: true });
+        counters.failed += 1;
+        counters.refusal = { code: error.code, message: error.message, url: source.url, path: source.path };
+      };
+
+      const embedEntries = (entries) => embedder.embed(
+        entries.flatMap((entry) => entry.part.map((chunk) => chunk.text)),
+        { trace: { workspaceId: owner, siteId: sites[0] ?? null } },
+      );
+
+      const writeEntries = async (entries, vectors) => {
         let at = 0;
-        for (const entry of bundle) {
+        for (const entry of entries) {
           const slice = vectors.slice(at, at + entry.part.length);
           at += entry.part.length;
-          await writePart(entry, slice, owner);
+          if (refused.has(keyOf(entry.source))) continue;
+          try {
+            await writePart(entry, slice, owner);
+          } catch (error) {
+            if (!isRefusal(error)) throw error;
+            await refuse(entry.source, error);
+            continue;
+          }
+          refusedInARow = [];
           counters.chunks += entry.part.length;
           if (entry.last) {
             handled.add(keyOf(entry.source));
             counters.indexed += 1;
           }
         }
+      };
+
+      const flush = async () => {
+        const entries = bundle.filter((entry) => !refused.has(keyOf(entry.source)));
         bundle = [];
         bundled = 0;
+        if (!entries.length) return;
+        let vectors = null;
+        try {
+          vectors = await embedEntries(entries);
+        } catch (error) {
+          if (!isRefusal(error)) throw error;
+          // The provider refuses a request whole for one of its texts, so each source is asked for
+          // on its own, and only the one it will not take is set aside.
+          for (const entry of entries) {
+            if (refused.has(keyOf(entry.source))) continue;
+            let own;
+            try {
+              own = await embedEntries([entry]);
+            } catch (reason) {
+              if (!isRefusal(reason)) throw reason;
+              await refuse(entry.source, reason);
+              continue;
+            }
+            await writeEntries([entry], own);
+          }
+        }
+        if (vectors) await writeEntries(entries, vectors);
         // The lease is extended between requests rather than inside one: an embedding call is
         // seconds, and a first index of a large site is hundreds of them.
         await heartbeat?.();
@@ -518,7 +584,7 @@ export function createRetrievalIndex({ database, store, embedder, logger = log }
         // wrong, and dead-lettering it would stop the retries this depends on.
         const untouched = batch.filter((source) => !handled.has(keyOf(source)));
         for (const source of untouched) await recordFailure(owner, source, error);
-        counters.failed = untouched.length;
+        counters.failed += untouched.length;
         counters.error = { code: error.code ?? "INDEX_FAILED", message: error.message };
         logger("warn", "index.pass_failed", {
           workspaceId: owner.toHexString(),
@@ -964,6 +1030,32 @@ export function createRetrievalIndex({ database, store, embedder, logger = log }
   function keyOf(source) {
     return `${source.sourceKind}\0${source.sourceKey}`;
   }
+}
+
+/**
+ * How long a source that was refused is left alone while it does not change. A day, because what
+ * changes the answer without the source changing is an upgrade of Orbik or of what refused it.
+ */
+const REFUSED_RETRY_MS = 24 * 3_600_000;
+
+/** Sources refused one after another before the pass takes it that every one would be. */
+const MAX_REFUSED_IN_A_ROW = 10;
+
+/**
+ * Whether a failure is an answer about what was sent, which sending it again will not change, and
+ * not about whoever answered. A rejected key, a plan limit, a rate limit and an index that is down
+ * are the second kind: they stop the pass, because every source would meet them.
+ */
+function isRefusal(error) {
+  return (error?.code === "INDEX_FAILED" || error?.code === "EMBEDDING_FAILED") && error.retryable !== true;
+}
+
+/** Whether a source that failed is to be tried now: see `recordFailure`. */
+function isOwed(error, source) {
+  if (!error.retryAt || error.retryAt <= new Date()) return true;
+  return source.sourceKind === LIBRARY_SOURCE_KINDS.page
+    ? (error.hash ?? null) !== source.hash
+    : (error.revision ?? null) !== (source.revision ?? null);
 }
 
 /** Characters of a passage kept on the vector point, for a caller that reads only the payload. */

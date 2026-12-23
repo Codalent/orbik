@@ -265,7 +265,7 @@ export function createFetchHandler({ createFetcherFor }) {
     // is what makes a live crawl readable — "fetched /pricing, found 3 new URLs" — from the rows
     // the crawler already writes, without a second event stream to keep in step with them.
     const discovered = extracted
-      ? await recordLinks({ collections, registry, job, siteId, config, scope, rules, record, extracted })
+      ? await recordLinks({ collections, registry, job, siteId, config, scope, rules, record, extracted, status: response.status })
       : { edges: 0, newUrls: 0, newEligible: 0, discoveredUrls: [], enqueue: [] };
 
     // The page's content as Markdown, written while the HTML is still in hand. Only a page that
@@ -573,14 +573,18 @@ function writeSnapshot(snapshots, snapshot) {
  * The two differ whenever the request was redirected, and a page that arrived from another host
  * has links that belong to that host: resolved against the address asked for, they would be
  * registered as pages of this site that do not exist.
+ *
+ * @param {object} input
+ * @param {number} input.status what the server answered the page with: see {@link followsLinks}
  */
-export async function recordLinks({ collections, registry, job, siteId, config, scope, rules, record, extracted, discovery = false }) {
+export async function recordLinks({ collections, registry, job, siteId, config, scope, rules, record, extracted, status, discovery = false }) {
   const normalizeOptions = normalizeOptionsFor(config);
   const depth = Number.isInteger(record.depth) ? record.depth + 1 : null;
+  const links = followsLinks({ status, start: scope.isStart(record.urlHash) }) ? extracted.links : [];
   const targets = new Map();
   const edges = [];
 
-  for (const link of extracted.links) {
+  for (const link of links) {
     // Resolved the way a browser resolves it: against the address the page was served from, after
     // any redirect, or the one its `<base href>` names. Each link carries that base from
     // extraction. The address the page was asked for is only the fallback, for a link recorded
@@ -668,6 +672,21 @@ export async function recordLinks({ collections, registry, job, siteId, config, 
     enqueue: pending.map((row) =>
       fetchJob({ siteId, runId: job.runId, urlHash: row.urlHash, priority: recrawlPriority(row) })),
   };
+}
+
+/**
+ * Whether the links on a page are links of the site.
+ *
+ * Those on an error page are not. It is the site's template around "not found", so the pages it
+ * leads to are the ones every real page leads to, and it is served at whatever address was asked
+ * for. A site that writes its menu with relative links (`./about`) therefore links, from the error
+ * page at `/pricing/old`, to `/pricing/about`, which is an error page too: following them turns
+ * one broken link into addresses without end. One site of some 400 pages grew to 82,000 known URLs
+ * that way in two hours, and was still growing. The start page is the exception, since a crawl
+ * has nowhere else to begin.
+ */
+function followsLinks({ status, start }) {
+  return start || !(status >= 400);
 }
 
 /**

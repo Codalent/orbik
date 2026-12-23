@@ -461,9 +461,11 @@ function toStoreError(error, what, url) {
       retryable: true,
     });
   }
+  // Qdrant's reason is in the body of its answer; the client's message is only "Bad Request".
+  const reason = error?.data?.status?.error;
   return new VectorStoreError({
     code: "INDEX_FAILED",
-    message: `The search index refused to ${what}: ${message.slice(0, 300)}`,
+    message: `The search index refused to ${what}: ${(typeof reason === "string" && reason ? `${message}: ${reason}` : message).slice(0, 300)}`,
     retryable: name === "QdrantClientResourceExhaustedError",
   });
 }
